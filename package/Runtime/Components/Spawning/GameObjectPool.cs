@@ -98,20 +98,20 @@ namespace Soso.Net.Components.Spawning
 
         public void Return(NetworkIdentity instance, int spawnType)
         {
-            if (instance?.gameObject?.scene.isLoaded == false)
+            if (instance == false || instance.gameObject.scene.isLoaded == false)
             {
                 NetworkLogger.Warn("Not returning {inst} to pool. Scene is not loaded", spawnType);
                 return;
             }
             NetworkLogger.Info("Returning {inst} to pool", instance.gameObject.name);
             var queue = GetPool(spawnType);
-            instance.gameObject.SetActive(false);
-            
             var poolables = instance.gameObject.GetComponentsInChildren<INetworkPoolable>(true);
             foreach (var poolable in poolables)
             {
                 poolable.OnDespawn();
             }
+            
+            instance.gameObject.SetActive(false);
             
             queue.Enqueue(instance);
         }
