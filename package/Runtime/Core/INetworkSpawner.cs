@@ -31,7 +31,7 @@ namespace Soso.Net.Behaviors
 
 		private void Start()
 		{
-			if (TryGetComponent(out INetworkManager networkManager) == false)
+			if (TryGetComponent(out INetworkManager _) == false)
 			{
 				DestroyImmediate(gameObject);
 				return;
@@ -39,6 +39,8 @@ namespace Soso.Net.Behaviors
 			SceneManager.sceneLoaded += OnSceneLoaded;
 			SceneManager.sceneUnloaded += OnSceneUnloaded;
 
+			// In case there are multiple
+			var networkManager = INetworkManager.GetInstance();
 			networkManager.ClientProcessor.Subscribe<SceneCatchup>(0, OnClientCatchupReceived);
 			networkManager.ServerProcessor.Subscribe<SceneCatchup>(0, OnServerCatchupReceived);
 		}
@@ -48,7 +50,7 @@ namespace Soso.Net.Behaviors
 			SceneManager.sceneLoaded -= OnSceneLoaded;
 			SceneManager.sceneUnloaded -= OnSceneUnloaded;
 
-			if (TryGetComponent(out INetworkManager networkManager))
+			if (INetworkManager.TryGetInstance(out INetworkManager networkManager))
 			{
 				networkManager.ClientProcessor.Unsubscribe<SceneCatchup>(0, OnClientCatchupReceived);
 				networkManager.ServerProcessor.Unsubscribe<SceneCatchup>(0, OnServerCatchupReceived);
