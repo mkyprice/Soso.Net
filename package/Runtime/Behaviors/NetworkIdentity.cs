@@ -165,7 +165,7 @@ namespace Soso.Net.Behaviors
 
 		public override bool IsAuthority()
 		{
-			if (Network == null || Network.Network.IsConnected == false)
+			if (Network == null || Network.Network == false || Network.Network.IsConnected == false)
 			{
 				_isAuthority = true;
 				return _isAuthority;
