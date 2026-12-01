@@ -222,6 +222,9 @@ namespace Soso.Net
 			{
 				IsOffline = false;
 				IsServer = true;
+				Instances.Initialize();
+				Network.Initialize();
+				Spawner.InitializeSpawner();
 				return true;
 			}
 			return false;
