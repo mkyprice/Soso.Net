@@ -31,33 +31,36 @@ namespace Soso.Net.Behaviors
 
 		private void Start()
 		{
-			if (TryGetComponent(out INetworkManager _) == false)
+			if (TryGetComponent(out INetworkManager networkManager) == false)
 			{
 				DestroyImmediate(gameObject);
 				return;
 			}
 			SceneManager.sceneLoaded += OnSceneLoaded;
 			SceneManager.sceneUnloaded += OnSceneUnloaded;
+
+			networkManager.ClientProcessor.Subscribe<SceneCatchup>(0, OnClientCatchupReceived);
+			networkManager.ServerProcessor.Subscribe<SceneCatchup>(0, OnServerCatchupReceived);
 		}
 
 		protected virtual void OnDestroy()
 		{
 			SceneManager.sceneLoaded -= OnSceneLoaded;
 			SceneManager.sceneUnloaded -= OnSceneUnloaded;
-			
-			Shutdown();
-		}
-		
-		public void Reset()
-		{
-			_sceneInitialization.Clear();
-			INetworkManager.GetInstanceManager().DeleteData(NetworkInstanceId.Spawner, out _);
-			var networkManager = INetworkManager.GetInstance();
-			if (networkManager)
+
+			if (TryGetComponent(out INetworkManager networkManager))
 			{
 				networkManager.ClientProcessor.Unsubscribe<SceneCatchup>(0, OnClientCatchupReceived);
 				networkManager.ServerProcessor.Unsubscribe<SceneCatchup>(0, OnServerCatchupReceived);
 			}
+
+			Shutdown();
+		}
+
+		public void Reset()
+		{
+			_sceneInitialization.Clear();
+			INetworkManager.GetInstanceManager().DeleteData(NetworkInstanceId.Spawner, out _);
 			ResetInstance();
 		}
 
@@ -69,18 +72,7 @@ namespace Soso.Net.Behaviors
 			
 			_idGenerator = new NetworkIdGenerator(SessionId);
 			_serverObjectIdGenerator = new NetworkIdGenerator(SessionInfo.SERVER_SESSION_ID);
-			
-			if (IsServer)
-			{
-				networkManager.ServerProcessor.Unsubscribe<SceneCatchup>(0, OnServerCatchupReceived);
-				networkManager.ServerProcessor.Subscribe<SceneCatchup>(0, OnServerCatchupReceived);
-			}
-			else
-			{
-				networkManager.ClientProcessor.Unsubscribe<SceneCatchup>(0, OnClientCatchupReceived);
-				networkManager.ClientProcessor.Subscribe<SceneCatchup>(0, OnClientCatchupReceived);
-			}
-			
+
 			// Initialize the starting scene
 			InitializeScene(gameObject.scene);
 		}
@@ -159,59 +151,6 @@ namespace Soso.Net.Behaviors
 					SceneId = scene.GetNetworkId(),
 				}, 0, SOSO_SEND_TYPE.Reliable);
 			}
-		}
-		
-		private void OnClientCatchupReceived(SceneCatchup catchup, long arg2, long arg3, IUserConnection arg4)
-		{
-			if (catchup.SpawnCommands != null)
-			{
-				foreach (var cmd in catchup.SpawnCommands)
-				{
-					HandleSpawnMessage(cmd);
-				}
-			}
-		}
-		
-		private void OnServerCatchupReceived(SceneCatchup catchup, long arg2, long arg3, IUserConnection connection)
-		{
-			var scene = GetSceneById(catchup.SceneId);
-			var instancesInScene = Network.Instances.GetInstancesInScene(scene);
-
-			SceneCatchup serverCatchup = new SceneCatchup();
-			serverCatchup.SourceInstance = InstanceId;
-			serverCatchup.Time = NetworkTime.Time;
-			serverCatchup.Destination = DESTINATION.Client;
-			serverCatchup.SceneId = catchup.SceneId;
-			serverCatchup.SpawnCommands = new List<SpawnCommand>();
-			foreach (var instance in instancesInScene)
-			{
-				if (instance.Type == null || instance.Id.SessionId == catchup.SourceInstance.SessionId)
-				{
-					continue;
-				}
-				Vector3 position = Vector3.zero;
-				Quaternion rotation = Quaternion.identity;
-
-				if (instance.Identity is BaseNetworkIdentity bni)
-				{
-					position = bni.transform.position;
-					rotation = bni.transform.rotation;
-				}
-				
-				var cmd = new SpawnCommand()
-				{
-					Id = instance.Id,
-					SourceInstance = InstanceId,
-					Time = NetworkTime.Time,
-					SyncTime = false,
-					SpawnType = instance.Type.Value,
-					Position = position,
-					Rotation = rotation,
-				};
-				serverCatchup.SpawnCommands.Add(cmd);
-			}
-
-			INetworkManager.GetInstance().SendTo(serverCatchup, 0, SOSO_SEND_TYPE.Reliable, connection.Id);
 		}
 
 		public bool IsSceneInitialized(ushort sceneId)
@@ -586,6 +525,59 @@ namespace Soso.Net.Behaviors
 			if (source == SessionId) return;
 
 			_despawnQueue.EnqueueBack(cmd);
+		}
+		
+		private void OnClientCatchupReceived(SceneCatchup catchup, long arg2, long arg3, IUserConnection arg4)
+		{
+			if (catchup.SpawnCommands != null)
+			{
+				foreach (var cmd in catchup.SpawnCommands)
+				{
+					HandleSpawnMessage(cmd);
+				}
+			}
+		}
+		
+		private void OnServerCatchupReceived(SceneCatchup catchup, long arg2, long arg3, IUserConnection connection)
+		{
+			var scene = GetSceneById(catchup.SceneId);
+			var instancesInScene = Network.Instances.GetInstancesInScene(scene);
+
+			SceneCatchup serverCatchup = new SceneCatchup();
+			serverCatchup.SourceInstance = InstanceId;
+			serverCatchup.Time = NetworkTime.Time;
+			serverCatchup.Destination = DESTINATION.Client;
+			serverCatchup.SceneId = catchup.SceneId;
+			serverCatchup.SpawnCommands = new List<SpawnCommand>();
+			foreach (var instance in instancesInScene)
+			{
+				if (instance.Type == null || instance.Id.SessionId == catchup.SourceInstance.SessionId)
+				{
+					continue;
+				}
+				Vector3 position = Vector3.zero;
+				Quaternion rotation = Quaternion.identity;
+
+				if (instance.Identity is BaseNetworkIdentity bni)
+				{
+					position = bni.transform.position;
+					rotation = bni.transform.rotation;
+				}
+				
+				var cmd = new SpawnCommand()
+				{
+					Id = instance.Id,
+					SourceInstance = InstanceId,
+					Time = NetworkTime.Time,
+					SyncTime = false,
+					SpawnType = instance.Type.Value,
+					Position = position,
+					Rotation = rotation,
+				};
+				serverCatchup.SpawnCommands.Add(cmd);
+			}
+
+			INetworkManager.GetInstance().SendTo(serverCatchup, 0, SOSO_SEND_TYPE.Reliable, connection.Id);
 		}
 		
 		#endregion
