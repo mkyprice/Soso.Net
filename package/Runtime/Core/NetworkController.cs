@@ -73,7 +73,7 @@ namespace Soso.Net.Behaviors
 
 		public void Broadcast(NetworkInstanceId sourceId, INetworkMessage data, ushort channel, SOSO_SEND_TYPE sendType)
 		{
-			if (Network.IsOffline)
+			if (Network == false || Network.IsOffline)
 			{
 				return;
 			}

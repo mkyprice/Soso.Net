@@ -26,7 +26,7 @@ namespace Soso.Net.Behaviors
 		private NetworkIdGenerator _idGenerator;
 		private NetworkIdGenerator _serverObjectIdGenerator;
 		private Dictionary<Scene, GameObjectPool> _pools = new Dictionary<Scene, GameObjectPool>();
-		private ConcurrentDictionary<Scene, SosoConcurrentQueue<SpawnCommand>> _spawnQueue = new ConcurrentDictionary<Scene, SosoConcurrentQueue<SpawnCommand>>();
+		private ConcurrentDictionary<ushort, SosoConcurrentQueue<SpawnCommand>> _spawnQueue = new ConcurrentDictionary<ushort, SosoConcurrentQueue<SpawnCommand>>();
 		private SosoConcurrentQueue<DespawnCommand> _despawnQueue = new SosoConcurrentQueue<DespawnCommand>();
 
 		private void Start()
@@ -52,16 +52,34 @@ namespace Soso.Net.Behaviors
 		{
 			_sceneInitialization.Clear();
 			INetworkManager.GetInstanceManager().DeleteData(NetworkInstanceId.Spawner, out _);
+			var networkManager = INetworkManager.GetInstance();
+			if (networkManager)
+			{
+				networkManager.ClientProcessor.Unsubscribe<SceneCatchup>(0, OnClientCatchupReceived);
+				networkManager.ServerProcessor.Unsubscribe<SceneCatchup>(0, OnServerCatchupReceived);
+			}
 			ResetInstance();
 		}
 
 		public void InitializeSpawner()
 		{
-			Network = INetworkManager.GetInstance().Network;
-			SessionId = INetworkManager.GetInstance().Session.Session?.SessionId ?? SessionInfo.SERVER_SESSION_ID;
+			var networkManager = INetworkManager.GetInstance();
+			Network = networkManager.Network;
+			SessionId = networkManager.Session.Session?.SessionId ?? SessionInfo.SERVER_SESSION_ID;
 			
 			_idGenerator = new NetworkIdGenerator(SessionId);
 			_serverObjectIdGenerator = new NetworkIdGenerator(SessionInfo.SERVER_SESSION_ID);
+			
+			if (IsServer)
+			{
+				networkManager.ServerProcessor.Unsubscribe<SceneCatchup>(0, OnServerCatchupReceived);
+				networkManager.ServerProcessor.Subscribe<SceneCatchup>(0, OnServerCatchupReceived);
+			}
+			else
+			{
+				networkManager.ClientProcessor.Unsubscribe<SceneCatchup>(0, OnClientCatchupReceived);
+				networkManager.ClientProcessor.Subscribe<SceneCatchup>(0, OnClientCatchupReceived);
+			}
 			
 			// Initialize the starting scene
 			InitializeScene(gameObject.scene);
@@ -78,11 +96,12 @@ namespace Soso.Net.Behaviors
 			// Spawning
 			foreach (var kvp in _spawnQueue)
 			{
-				var scene = kvp.Key;
+				var sceneId = kvp.Key;
 				var queue = kvp.Value;
 
-				if (IsSceneInitialized(scene))
+				if (IsSceneInitialized(sceneId))
 				{
+					var scene = GetSceneById(sceneId);
 					while (queue.TryDequeue(out var cmd))
 					{
 						NetworkLogger.Info("Spawning: {Id}:{type} from queue...", cmd.Id, ToString(cmd.SpawnType));
@@ -106,7 +125,7 @@ namespace Soso.Net.Behaviors
 		
 		public void InitializeScene(Scene scene)
 		{
-			if (IsSceneInitialized(scene))
+			if (IsSceneInitialized(scene.GetNetworkId()))
 			{
 				return;
 			}
@@ -131,17 +150,85 @@ namespace Soso.Net.Behaviors
 			}
 			_serverObjectIdGenerator.SetSequenceOffset(scene.GetNetworkId(), offset);
 			_sceneInitialization[scene.GetNetworkId()] = true;
+
+			if (IsServer == false)
+			{
+				INetworkManager.GetInstance().Send(new SceneCatchup()
+				{
+					Destination = DESTINATION.Server,
+					SceneId = scene.GetNetworkId(),
+				}, 0, SOSO_SEND_TYPE.Reliable);
+			}
+		}
+		
+		private void OnClientCatchupReceived(SceneCatchup catchup, long arg2, long arg3, IUserConnection arg4)
+		{
+			if (catchup.SpawnCommands != null)
+			{
+				foreach (var cmd in catchup.SpawnCommands)
+				{
+					HandleSpawnMessage(cmd);
+				}
+			}
+		}
+		
+		private void OnServerCatchupReceived(SceneCatchup catchup, long arg2, long arg3, IUserConnection connection)
+		{
+			var scene = GetSceneById(catchup.SceneId);
+			var instancesInScene = Network.Instances.GetInstancesInScene(scene);
+
+			SceneCatchup serverCatchup = new SceneCatchup();
+			serverCatchup.SourceInstance = InstanceId;
+			serverCatchup.Time = NetworkTime.Time;
+			serverCatchup.Destination = DESTINATION.Client;
+			serverCatchup.SceneId = catchup.SceneId;
+			serverCatchup.SpawnCommands = new List<SpawnCommand>();
+			foreach (var instance in instancesInScene)
+			{
+				if (instance.Type == null || instance.Id.SessionId == catchup.SourceInstance.SessionId)
+				{
+					continue;
+				}
+				Vector3 position = Vector3.zero;
+				Quaternion rotation = Quaternion.identity;
+
+				if (instance.Identity is BaseNetworkIdentity bni)
+				{
+					position = bni.transform.position;
+					rotation = bni.transform.rotation;
+				}
+				
+				var cmd = new SpawnCommand()
+				{
+					Id = instance.Id,
+					SourceInstance = InstanceId,
+					Time = NetworkTime.Time,
+					SyncTime = false,
+					SpawnType = instance.Type.Value,
+					Position = position,
+					Rotation = rotation,
+				};
+				serverCatchup.SpawnCommands.Add(cmd);
+			}
+
+			INetworkManager.GetInstance().SendTo(serverCatchup, 0, SOSO_SEND_TYPE.Reliable, connection.Id);
 		}
 
-		public bool IsSceneInitialized(Scene scene)
+		public bool IsSceneInitialized(ushort sceneId)
 		{
-			return _sceneInitialization.TryGetValue(scene.GetNetworkId(), out var isInitialized) && isInitialized;
+			return _sceneInitialization.TryGetValue(sceneId, out var isInitialized) && isInitialized;
+		}
+
+		public Scene GetSceneById(ushort sceneId)
+		{
+			return SceneManager.GetSceneByBuildIndex(sceneId);
 		}
 
 		public virtual void Clear(Scene scene)
 		{
-			_sceneInitialization.Remove(scene.GetNetworkId());
-			_spawnQueue.Remove(scene, out _);
+			var sceneId = scene.GetNetworkId();
+			_sceneInitialization.Remove(sceneId);
+			_spawnQueue.Remove(sceneId, out _);
 			
 			foreach (var instance in INetworkManager.GetInstanceManager().GetInstancesInScene(scene))
 			{
@@ -323,14 +410,14 @@ namespace Soso.Net.Behaviors
 		
 		public NetworkIdentity Spawn(Scene scene, int typeValue, Vector3 position, Quaternion rotation, bool syncTime = true)
 		{
-			if (IsSceneInitialized(scene) == false)
+			ushort sceneId = scene.GetNetworkId();
+			if (IsSceneInitialized(sceneId) == false)
 			{
 				NetworkLogger.Warn("Scene {name} is not initialized", scene.name);
 				InitializeScene(scene);
 			}
 			var instance = InstantiateIdentity(scene, typeValue, position, rotation);
 
-			ushort sceneId = scene.GetNetworkId();
 			NetworkInstanceId id;
 			if (instance.IsServerAuthority && instance.IsClientAuthority == false)
 			{
@@ -377,14 +464,14 @@ namespace Soso.Net.Behaviors
 		
 		public NetworkIdentity LoadSpawn(Scene scene, int typeValue, Vector3 position, Quaternion rotation)
 		{
-			if (IsSceneInitialized(scene) == false)
+			ushort sceneId = scene.GetNetworkId();
+			if (IsSceneInitialized(sceneId) == false)
 			{
 				NetworkLogger.Warn("Scene {name} is not initialized", scene.name);
 				InitializeScene(scene);
 			}
 			var instance = InstantiateIdentity(scene, typeValue, position, rotation);
 			
-			ushort sceneId = scene.GetNetworkId();
 			NetworkInstanceId id;
 			if (instance.IsServerAuthority)
 			{
@@ -481,11 +568,11 @@ namespace Soso.Net.Behaviors
 			if (source == SessionId || (source == 0 && INetworkManager.GetInstance().IsServer)) return;
 			
 			NetworkLogger.Info("Client received spawn command. Id: {Id}:{type}", cmd.Id, ToString(cmd.SpawnType));
-			var scene = SceneManager.GetSceneByBuildIndex(cmd.Id.SceneId);
-			if (_spawnQueue.TryGetValue(scene, out var queue) == false)
+			var sceneId = cmd.Id.SceneId;
+			if (_spawnQueue.TryGetValue(sceneId, out var queue) == false)
 			{
 				queue = new SosoConcurrentQueue<SpawnCommand>();
-				_spawnQueue[scene] = queue;
+				_spawnQueue[sceneId] = queue;
 			}
 			queue.EnqueueBack(cmd);
 		}

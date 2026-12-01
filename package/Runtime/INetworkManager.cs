@@ -136,6 +136,7 @@ namespace Soso.Net
 				.AddSerializer(new SessionNegotiation.Serializer())
 				.AddSerializer(new RequestPacket.Serializer())
 				.AddSerializer(new ResponsePacket.Serializer())
+				.AddSerializer(new SceneCatchup.Serializer())
 				.AddSerializer(new RigidBody2DState.Serializer())
 				.AddSerializer(new UnreliablePacket.Serializer());
 			
@@ -285,6 +286,19 @@ namespace Soso.Net
 			{
 				int length = _serializer.Write(message, channel);
 				Send(_serializer.SendBuffer, 0, length, sendType, lane);
+			}
+		}
+		public void SendTo<T>(T message, ushort channel, SOSO_SEND_TYPE sendType, ulong connectionId, ushort lane = 0)
+		{
+			if (IsServer == false)
+			{
+				NetworkLogger.Warn("Attempted to use {name}<{t}> on a non-server", nameof(SendTo), typeof(T).Name);
+				return;
+			}
+			lock (_serializer)
+			{
+				int length = _serializer.Write(message, channel);
+				SendTo(_serializer.SendBuffer, 0, length, sendType, connectionId, lane);
 			}
 		}
 
