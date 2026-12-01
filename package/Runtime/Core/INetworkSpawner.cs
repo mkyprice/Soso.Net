@@ -31,7 +31,7 @@ namespace Soso.Net.Behaviors
 
 		private void Start()
 		{
-			if (TryGetComponent(out INetworkManager _) == false)
+			if (TryGetComponent(out INetworkManager networkManager) == false)
 			{
 				DestroyImmediate(gameObject);
 				return;
