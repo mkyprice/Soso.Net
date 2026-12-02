@@ -134,10 +134,12 @@ namespace Soso.Net.Components.PredictedBodies
                 _pendingAuthGiveUp = false;
                 Rpc(RpcRequestGiveUpOwnership, _pendingGiveUpOwnerId, BuildState(time));
             }
-            if (isAuthority && _localContactCount > 0 && time >= _lastAuthHeartbeatTime + AuthorityHeartbeatMs)
+            
+            // Keep our claim alive for as long as we're in contact
+            if (_localContactCount > 0 && time >= _lastAuthHeartbeatTime + AuthorityHeartbeatMs)
             {
                 _lastAuthHeartbeatTime = time;
-                Rpc(RpcRequestOwnership, INetworkManager.SessionId);
+                Rpc(RpcRequestOwnership, NetId.GetLocalAuthorityId());
             }
             
             // Auth pruning
@@ -393,7 +395,7 @@ namespace Soso.Net.Components.PredictedBodies
             // Only request on initial contact
             if (_localContactCount == 1)
             {
-                Rpc(RpcRequestOwnership, rb.NetId.AuthorityId);
+                Rpc(RpcRequestOwnership, NetId.GetLocalAuthorityId());
             }
         }
 
@@ -411,7 +413,8 @@ namespace Soso.Net.Components.PredictedBodies
             if (_localContactCount == 0)
             {
                 _contactExitTime = NetworkTime.Time;
-                _pendingGiveUpOwnerId = rb.NetId.AuthorityId;
+                // Must match the id we claimed with so the server removes the right entry
+                _pendingGiveUpOwnerId = NetId.GetLocalAuthorityId();
                 _pendingAuthGiveUp = true;
             }
         }
@@ -451,18 +454,28 @@ namespace Soso.Net.Components.PredictedBodies
 
         private void ServerEvaluateAuthority()
         {
+            ushort nextOwner = 0;
             if (_collisions.Count == 1)
             {
-                var nextOwner = _collisions.Keys.First();
-                if (NetId.AuthorityId != nextOwner)
-                {
-                    NetId.SetOwner(nextOwner);
-                }
+                // Give to collision[0]
+                nextOwner = _collisions.Keys.First();
             }
-            else
+            
+            // If we will go back to the og owner
+            var defaultOwner = NetId.InstanceId.SessionId;
+            if (nextOwner == 0)
             {
-                NetId.SetOwner(0);
+                nextOwner = defaultOwner;
             }
+
+            // Only send a sync when ownership actually changes
+            if (NetId.AuthorityId == nextOwner)
+            {
+                return;
+            }
+            // If we're about to go back to the default owner, just clear owner override
+            ushort finalOwner = nextOwner == defaultOwner ? (ushort)0 : nextOwner;
+            NetId.SetOwner(finalOwner);
         }
 
         private HashSet<ushort> _authRemoveCache = new HashSet<ushort>();
