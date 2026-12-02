@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using Soso.Net.Logging;
-using Soso.Net.Transports.Extensions;
 
 namespace Soso.Net.Transports.TCP
 {
@@ -12,7 +10,6 @@ namespace Soso.Net.Transports.TCP
         private Action<ISocketConnection> _onConnection;
 		
         public readonly Socket Listener;
-        private readonly List<SosoTcpConnection> _connections = new List<SosoTcpConnection>();
         private volatile bool _isRunning = false;
 
         public SosoTcpListener()
@@ -88,7 +85,6 @@ namespace Soso.Net.Transports.TCP
             }
             NetworkLogger.Info("Accepted new connection");
             SosoTcpConnection connection = new SosoTcpConnection(connectionSock);
-            _connections.Add(connection);
             _onConnection(connection);
             BeginAccept();
         }

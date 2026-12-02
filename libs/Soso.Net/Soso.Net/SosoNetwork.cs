@@ -17,24 +17,26 @@ namespace Soso.Net
 		{
 			CompressionLevel = LZ4Level.L00_FAST,
 		};
-		private static List<SosoSocket> _sockets = new List<SosoSocket>();
+		private static List<IProcessor> _processors = new List<IProcessor>();
 
-		internal static void AddSocket(SosoSocket socket)
+		internal static void AddProcessor(IProcessor process)
 		{
-			_sockets.Add(socket);
+			_processors.Add(process);
 		}
 
-		internal static void RemoveSocket(SosoSocket socket)
+		internal static void RemoveProcessor(IProcessor process)
 		{
-			_sockets.Remove(socket);
+			_processors.Remove(process);
 		}
 
 		public static void Process()
 		{
-			for (int i = 0; i < _sockets.Count; i++)
+			for (int i = 0; i < _processors.Count; i++)
 			{
-				var socket = _sockets[i];
-				socket.Process();
+				var process = _processors[i];
+				process.Tick();
+				// In case we got rid of a processor
+				if (i < _processors.Count && ReferenceEquals(_processors[i], process) == false) i--;
 			}
 		}
 		

@@ -9,7 +9,7 @@ using Soso.Serialization.Binary;
 
 namespace Soso.Net
 {
-	public class SosoSocket
+	public class SosoSocket : IProcessor
 	{
 		public readonly SocketState State;
 		public ISocketConnection Socket => _socket;
@@ -33,7 +33,7 @@ namespace Soso.Net
 			_receiveBuffer = new ByteBuffer(SosoNetwork.BUFFER_SIZE);
 			_sendBuffer = new ByteBuffer(SosoNetwork.BUFFER_SIZE);
 			_socket.SetHandler(_receiveBuffer);
-			SosoNetwork.AddSocket(this);
+			SosoNetwork.AddProcessor(this);
 		}
 
 		public override int GetHashCode()
@@ -41,13 +41,13 @@ namespace Soso.Net
 			return (State != null ? State.GetHashCode() : 0);
 		}
 
-		public void Process()
+		public void Tick()
 		{
 			if (_socket.Poll() == false)
 			{
 				NetworkLogger.Info("Shutting down {id}", GetConnectionId());
 				SetState(CONNECTION_STATUS.Disconnected);
-				SosoNetwork.RemoveSocket(this);
+				SosoNetwork.RemoveProcessor(this);
 				return;
 			}
 			_socket.Process();
@@ -81,7 +81,7 @@ namespace Soso.Net
 			{
 				NetworkLogger.Error("Shutdown failed with error: {e.Message}", e);
 			}
-			SosoNetwork.RemoveSocket(this);
+			SosoNetwork.RemoveProcessor(this);
 		}
 
 		public override bool Equals(object obj)
