@@ -42,6 +42,8 @@ namespace Soso.Net.Behaviors
 
 		public virtual void OnAuthorityTransferred(ushort prevAuthority, ushort newAuthority) { }
 
+		public virtual void OnUserDisconnected(SessionInfo info) { }
+
 		#region RPC
 
 		public bool IsAuthority() => NetId?.IsAuthority() ?? true;

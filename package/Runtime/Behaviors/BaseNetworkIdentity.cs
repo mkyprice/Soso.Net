@@ -87,6 +87,8 @@ namespace Soso.Net.Behaviors
 					break;
 			}
 		}
+		public virtual void UserDisconnected(SessionInfo session)
+		{ }
 
 		protected void Send(INetworkMessage message, ushort channel, SOSO_SEND_TYPE sendType)
 		{

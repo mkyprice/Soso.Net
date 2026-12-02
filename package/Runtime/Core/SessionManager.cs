@@ -24,10 +24,9 @@ namespace Soso.Net
         public SessionManager(INetworkManager network)
         {
             _network = network;
-            _network.ServerProcessor.Subscribe<SessionNegotiation>(0, OnServerIdNegotiation);
-            _network.ClientProcessor.Subscribe<SessionNegotiation>(0, OnClientIdNegotiation);
-            _network.ClientProcessor.Subscribe<SessionInfo>(0, OnUserJoined);
-            _network.ClientProcessor.Subscribe<SessionInfo>(1, OnUserLeft);
+            _network.ServerProcessor.Subscribe<SessionNegotiation>(0, Server_OnIdNegotiation);
+            _network.ClientProcessor.Subscribe<SessionNegotiation>(0, Client_OnIdNegotiation);
+            _network.ClientProcessor.Subscribe<SessionChanged>(0, Client_OnUserSessionChanged);
         }
 
         public async Awaitable<bool> NegotiateId(ulong myNetworkId)
@@ -104,32 +103,46 @@ namespace Soso.Net
             {
                 Session = session;
             }
-            AddUser(session, networkId);
+            OnUserConnected?.Invoke(session);
             return session;
         }
 
         public void RemoveUser(ulong connectionId)
         {
+            if (INetworkManager.GetInstance().IsServer == false)
+            {
+                NetworkLogger.Warn("Cannot remove connection. I'm not the server!");
+                return;
+            }
             if (_sessionMap.TryRemove(connectionId, out SessionInfo session))
             {
-                INetworkManager.GetInstance().Broadcast(session, 1, SOSO_SEND_TYPE.Reliable);
+                OnUserDisconnected?.Invoke(session);
+                
+                INetworkManager.GetInstance().Broadcast(new SessionChanged()
+                {
+                    Session = session,
+                    StateChange = SessionChanged.STATE_CHANGE.Disconnected
+                }, 0, SOSO_SEND_TYPE.Reliable);
             }
         }
 
         #region Callbacks
 
-        private void OnClientIdNegotiation(SessionNegotiation negotiation, long arg2, long arg3, IUserConnection connection)
+        private void Client_OnIdNegotiation(SessionNegotiation negotiation, long arg2, long arg3, IUserConnection connection)
         {
             Session = negotiation.Session;
 
             foreach (var existingUser in negotiation.ExistingUsers)
             {
-                AddUser(existingUser, existingUser.ConnectionId);
+                if (_sessionMap.TryAdd(existingUser.ConnectionId, existingUser))
+                {
+                    OnUserConnected?.Invoke(existingUser);
+                }
             }
         }
 
         private MessageSerializer _serializer = new MessageSerializer();
-        private void OnServerIdNegotiation(SessionNegotiation negotiation, long arg2, long arg3, IUserConnection connection)
+        private void Server_OnIdNegotiation(SessionNegotiation negotiation, long arg2, long arg3, IUserConnection connection)
         {
             var client = BuildClient(connection.Id);
 
@@ -141,17 +154,33 @@ namespace Soso.Net
             int length = _serializer.Write(returnNegotiation, 0);
             connection.Send(_serializer.SendBuffer, 0, length, SOSO_SEND_TYPE.Reliable);
             
-            INetworkManager.GetInstance().Broadcast(client, 0, SOSO_SEND_TYPE.Reliable);
+            // Raise server event
+            OnUserConnected?.Invoke(client);
+            
+            // Send new change
+            INetworkManager.GetInstance().Broadcast(new SessionChanged()
+            {
+                Session = client,
+                StateChange = SessionChanged.STATE_CHANGE.Connected,
+            }, 0, SOSO_SEND_TYPE.Reliable);
         }
 
-        private void OnUserJoined(SessionInfo user, long arg2, long arg3, IUserConnection connection)
+        private void Client_OnUserSessionChanged(SessionChanged change, long arg2, long arg3, IUserConnection connection)
         {
-            AddUser(user, connection.Id);
-        }
-
-        private void OnUserLeft(SessionInfo user, long arg2, long arg3, IUserConnection connection)
-        {
-            RemoveUser(user, connection.Id);
+            if (change.StateChange == SessionChanged.STATE_CHANGE.Connected)
+            {
+                if (_sessionMap.TryAdd(change.Session.ConnectionId, change.Session))
+                {
+                    OnUserConnected?.Invoke(change.Session);
+                }
+            }
+            else if (change.StateChange == SessionChanged.STATE_CHANGE.Disconnected)
+            {
+                if (_sessionMap.TryRemove(change.Session.ConnectionId, out var session))
+                {
+                    OnUserDisconnected?.Invoke(session);
+                }
+            }
         }
 
         #endregion
@@ -176,22 +205,6 @@ namespace Soso.Net
             _sessionMap.TryAdd(networkId, client);
             
             return client;
-        }
-
-        private void AddUser(SessionInfo user, ulong connectionId)
-        {
-            if (_sessionMap.TryAdd(connectionId, user))
-            {
-                OnUserConnected?.Invoke(user);
-            }
-        }
-
-        private void RemoveUser(SessionInfo user, ulong connectionId)
-        {
-            if (_sessionMap.TryRemove(connectionId, out SessionInfo session))
-            {
-                OnUserDisconnected?.Invoke(session);
-            }
         }
 
         #endregion

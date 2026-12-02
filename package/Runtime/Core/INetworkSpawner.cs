@@ -43,6 +43,8 @@ namespace Soso.Net.Behaviors
 			var networkManager = INetworkManager.GetInstance();
 			networkManager.ClientProcessor.Subscribe<SceneCatchup>(0, OnClientCatchupReceived);
 			networkManager.ServerProcessor.Subscribe<SceneCatchup>(0, OnServerCatchupReceived);
+			
+			networkManager.Session.OnUserDisconnected += OnUserDisconnected;
 		}
 
 		protected virtual void OnDestroy()
@@ -54,6 +56,11 @@ namespace Soso.Net.Behaviors
 			{
 				networkManager.ClientProcessor.Unsubscribe<SceneCatchup>(0, OnClientCatchupReceived);
 				networkManager.ServerProcessor.Unsubscribe<SceneCatchup>(0, OnServerCatchupReceived);
+			
+				if (networkManager.Session != null)
+				{
+					networkManager.Session.OnUserDisconnected -= OnUserDisconnected;
+				}
 			}
 
 			Shutdown();
@@ -198,6 +205,27 @@ namespace Soso.Net.Behaviors
 		{
 			Clear(scene);
 		}
+		
+		private void OnUserDisconnected(SessionInfo session)
+		{
+			if (IsServer)
+			{
+				// Despawn all entities owned by user
+				foreach (var instance in INetworkManager.GetInstanceManager().GetOwnedInstances(session.SessionId).ToList())
+				{
+					Despawn(instance.Id, false);
+				}
+			}
+			
+			// Let all the instances know
+			foreach (var instance in INetworkManager.GetInstanceManager().GetAllInstances())
+			{
+				if (instance.Identity == null) continue;
+				if (instance.Identity is BaseNetworkIdentity netIdentity && netIdentity == false) continue;
+				
+				instance.Identity.UserDisconnected(session);
+			}
+		}
 
 		#endregion
 
@@ -221,17 +249,15 @@ namespace Soso.Net.Behaviors
 		}
 
 		/// <summary>
-		/// Despawn identity across all clients
+		/// Despawn ID across all clients
 		/// </summary>
-		/// <param name="instance"></param>
+		/// <param name="id"></param>
 		/// <param name="syncTime"></param>
-		public void Despawn(NetworkIdentity instance, bool syncTime = true)
+		public void Despawn(NetworkInstanceId id, bool syncTime = true)
 		{
-			var id = instance.InstanceId;
-			
-			if (instance.InstanceId == 0)
+			if (id == NetworkInstanceId.Invalid)
 			{
-				NetworkLogger.Warn("Identity {name} has a default ID. Not despawning", instance);
+				NetworkLogger.Warn("Identity has a default ID. Not despawning");
 				return;
 			}
 			
@@ -245,7 +271,18 @@ namespace Soso.Net.Behaviors
 			};
 			Send(cmd, 0, SOSO_SEND_TYPE.Reliable);
 			
-			NetworkLogger.Info("Despawning {name} with Id: {Id}", instance, id);
+			NetworkLogger.Info("Despawning instance with Id: {Id}", id);
+		}
+
+		/// <summary>
+		/// Despawn identity across all clients
+		/// </summary>
+		/// <param name="instance"></param>
+		/// <param name="syncTime"></param>
+		public void Despawn(NetworkIdentity instance, bool syncTime = true)
+		{
+			var id = instance.InstanceId;
+			Despawn(id, syncTime);
 		}
 		
 		/// <summary>

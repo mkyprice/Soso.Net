@@ -515,7 +515,17 @@ namespace Soso.Net.Components.PredictedBodies
             
             return collision.TryGetComponent(out rb);
         }
-        
+
+        public override void OnUserDisconnected(SessionInfo info)
+        {
+            base.OnUserDisconnected(info);
+
+            if (NetId.IsServer && _collisions.Remove(info.SessionId))
+            {
+                ServerEvaluateAuthority();
+            }
+        }
+
         #endregion
     }
 }

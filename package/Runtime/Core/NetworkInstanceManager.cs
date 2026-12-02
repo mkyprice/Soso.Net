@@ -28,23 +28,34 @@ namespace Soso.Net.Core
 
 		public void Reset()
 		{
-			// TODO: Ensure everything is despawned
-			_instances.Clear();
-			_owners.Clear();
+			lock (_instanceLock)
+			{
+				_instances.Clear();
+				_owners.Clear();
+			}
 		}
 		
 		public bool TryGetIdentity(NetworkInstanceId id, out INetworkIdentity identity)
 		{
-			if (_instances.TryGetValue(id, out var instance))
+			lock (_instanceLock)
 			{
-				identity = instance.Identity;
-				return true;
+				if (_instances.TryGetValue(id, out var instance))
+				{
+					identity = instance.Identity;
+					return true;
+				}
 			}
 			identity = null;
 			return false;
 		}
 
-		public bool InstanceExists(NetworkInstanceId id) => _instances.ContainsKey(id);
+		public bool InstanceExists(NetworkInstanceId id)
+		{
+			lock (_instanceLock)
+			{
+				return _instances.ContainsKey(id);
+			}
+		}
 
 		public NetworkInstance GetOrCreateInstance(NetworkInstanceId id)
 		{
@@ -104,7 +115,7 @@ namespace Soso.Net.Core
 		
 		public IEnumerable<NetworkInstance> GetInstancesInScene(ushort sceneId)
 		{
-			foreach (var instance in new List<NetworkInstance>(_instances.Values))
+			foreach (var instance in GetAllInstances())
 			{
 				if (instance.Id.SceneId == sceneId)
 				{
@@ -113,14 +124,31 @@ namespace Soso.Net.Core
 			}
 		}
 		
+		public IEnumerable<NetworkInstance> GetAllInstances()
+		{
+			lock (_instanceLock)
+			{
+				return new List<NetworkInstance>(_instances.Values);
+			}
+		}
+		
 		public IEnumerable<INetworkIdentity> GetOwnedIdentities(ushort sessionId)
 		{
-			foreach (var data in GetOwnedInstances(sessionId))
+			lock (_instanceLock)
 			{
-				if (data.Identity != null)
+				if (_owners.TryGetValue(sessionId, out var ids) == false)
 				{
-					yield return data.Identity;
+					return Array.Empty<INetworkIdentity>();
 				}
+				var result = new List<INetworkIdentity>();
+				foreach (var id in ids)
+				{
+					var instance = _instances[id];
+					if (instance.Identity == null) continue;
+					if (instance.Identity is BaseNetworkIdentity bni && bni == false) continue;
+					result.Add(instance.Identity);
+				}
+				return result;
 			}
 		}
 		public IEnumerable<NetworkInstance> GetOwnedInstances(ushort sessionId)
@@ -129,18 +157,23 @@ namespace Soso.Net.Core
 			{
 				if (_owners.TryGetValue(sessionId, out var ids) == false)
 				{
-					yield break;
+					return Array.Empty<NetworkInstance>();
 				}
+				var result = new List<NetworkInstance>();
 				foreach (var id in ids)
 				{
-					yield return _instances[id];
+					result.Add(_instances[id]);
 				}
+				return result;
 			}
 		}
 
 		public bool TryGetInstance(NetworkInstanceId id, out NetworkInstance data)
 		{
-			return _instances.TryGetValue(id, out data);
+			lock (_instanceLock)
+			{
+				return _instances.TryGetValue(id, out data);
+			}
 		}
 
 		public bool TryGetInstance<T>(NetworkInstanceId id, out T data)

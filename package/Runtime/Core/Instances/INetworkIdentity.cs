@@ -1,4 +1,5 @@
-﻿using Soso.Net.Models.Packets;
+﻿using Soso.Net.Models;
+using Soso.Net.Models.Packets;
 using Soso.Net.Objects;
 
 namespace Soso.Net.Core.Instances
@@ -9,5 +10,6 @@ namespace Soso.Net.Core.Instances
         string GetName();
         void Initialize(NetworkInstance instance);
         void HandleMessage(INetworkMessage message);
+        void UserDisconnected(SessionInfo session);
     }
 }

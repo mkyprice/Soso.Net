@@ -33,6 +33,7 @@ namespace Soso.Net
 		public bool IsOffline { get; private set; } = true;
 		public bool IsServer { get; private set; } = false;
 		public bool IsClient { get; private set; } = false;
+		public bool IsDisconnecting { get; private set; } = false;
 		
 		public SessionManager Session { get; private set; }
 		private bool _isConnected = false;
@@ -137,6 +138,7 @@ namespace Soso.Net
 				.AddSerializer(new RequestPacket.Serializer())
 				.AddSerializer(new ResponsePacket.Serializer())
 				.AddSerializer(new SceneCatchup.Serializer())
+				.AddSerializer(new SessionChanged.Serializer())
 				.AddSerializer(new RigidBody2DState.Serializer())
 				.AddSerializer(new UnreliablePacket.Serializer());
 			
@@ -263,7 +265,19 @@ namespace Soso.Net
 		}
 		public void Disconnect()
 		{
-			DisconnectInternal();
+			IsDisconnecting = true;
+			try
+			{
+				DisconnectInternal();
+			}
+			catch (Exception e)
+			{
+				NetworkLogger.Warn("Disconnected encountered error: {e}", e.Message);
+			}
+			finally
+			{
+				IsDisconnecting = false;
+			}
 			
 			Cleanup();
 		}
@@ -332,6 +346,10 @@ namespace Soso.Net
 		/// <param name="connection"></param>
 		protected void UserDisconnected(IUserConnection connection)
 		{
+			if (IsDisconnecting)
+			{
+				return;
+			}
 			if (IsServer)
 			{
 				Session.RemoveUser(connection.Id);

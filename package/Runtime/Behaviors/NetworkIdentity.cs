@@ -245,6 +245,27 @@ namespace Soso.Net.Behaviors
 			}
 		}
 
+		public override void UserDisconnected(SessionInfo session)
+		{
+			base.UserDisconnected(session);
+
+			// Let our receiver know
+			if (_receivers != null)
+			{
+				foreach (var receiver in _receivers)
+				{
+					receiver.OnUserDisconnected(session);
+				}
+			}
+
+			// Check if they had authority
+			if (IsServer && session.SessionId == _authorityOverride)
+			{
+				NetworkLogger.Warn("Override authority of {me} disconnected. Resetting authority..", this);
+				_authorityOverride.Set(0);
+			}
+		}
+
 		#endregion
 	}
 }
