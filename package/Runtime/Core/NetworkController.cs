@@ -84,6 +84,14 @@ namespace Soso.Net.Behaviors
 			}
 			data.Time = NetworkTime.Time;
 			
+			// Sending to the server and we are the server
+			if (data.Destination == DESTINATION.Server && Network.IsServer)
+			{
+				// Process immediately and do not send
+				ProcessIncomingMessage(NetworkTime.GetRemoteInfo(SessionId), data);
+				return;
+			}
+			
 			if (sendType == SOSO_SEND_TYPE.Reliable)
 			{
 				lock (_reliableSendQueue)

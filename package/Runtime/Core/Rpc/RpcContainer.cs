@@ -22,6 +22,12 @@ namespace Soso.Net.Behaviors.Rpc
 			NetworkLogger.Debug("Created {name} for {target}({id}). RPCs: {rpcCount}", 
 				nameof(RpcContainer), Target.GetType().Name, TargetId, _cache.Count);
 		}
+
+		private bool ShouldInvokeLocal(RpcMethod rpc)
+		{
+			return (rpc.Rpc.CallLocal && rpc.Rpc.CallType == RPC_CALL_TYPE.Client)
+			       || (rpc.Rpc.CallType == RPC_CALL_TYPE.Server && _manager.IsServer);
+		}
 		
 	    public void Rpc(Action function)
 		{
@@ -32,9 +38,13 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
-			if (rpc.Rpc.CallLocal && (rpc.Rpc.CallType == RPC_CALL_TYPE.Client))
+			if (ShouldInvokeLocal(rpc))
 			{
 				function();
+				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
+				{
+					return;
+				}
 			}
 
 			DESTINATION destination;
@@ -70,9 +80,13 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
-			if (rpc.Rpc.CallLocal && (rpc.Rpc.CallType == RPC_CALL_TYPE.Client))
+			if (ShouldInvokeLocal(rpc))
 			{
 				function(arg0);
+				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
+				{
+					return;
+				}
 			}
 
 			DESTINATION destination;
@@ -112,9 +126,13 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
-			if (rpc.Rpc.CallLocal && (rpc.Rpc.CallType == RPC_CALL_TYPE.Client))
+			if (ShouldInvokeLocal(rpc))
 			{
 				function(arg0, arg1);
+				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
+				{
+					return;
+				}
 			}
 
 			DESTINATION destination;
@@ -155,9 +173,13 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
-			if (rpc.Rpc.CallLocal && (rpc.Rpc.CallType == RPC_CALL_TYPE.Client))
+			if (ShouldInvokeLocal(rpc))
 			{
 				function(arg0, arg1, arg2);
+				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
+				{
+					return;
+				}
 			}
 
 			DESTINATION destination;
@@ -199,9 +221,13 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
-			if (rpc.Rpc.CallLocal && (rpc.Rpc.CallType == RPC_CALL_TYPE.Client))
+			if (ShouldInvokeLocal(rpc))
 			{
 				function(arg0, arg1, arg2, arg3);
+				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
+				{
+					return;
+				}
 			}
 
 			DESTINATION destination;
@@ -244,9 +270,13 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
-			if (rpc.Rpc.CallLocal && (rpc.Rpc.CallType == RPC_CALL_TYPE.Client))
+			if (ShouldInvokeLocal(rpc))
 			{
 				function(arg0, arg1, arg2, arg3, arg4);
+				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
+				{
+					return;
+				}
 			}
 
 			DESTINATION destination;

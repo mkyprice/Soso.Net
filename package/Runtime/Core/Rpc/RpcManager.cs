@@ -10,6 +10,7 @@ namespace Soso.Net.Behaviors.Rpc
     public class RpcManager
     {
 	    public readonly ushort SessionId;
+	    public bool IsServer => INetworkManager.TryGetInstance(out var nm) == false || nm.IsServer;
 	    private readonly Action<INetworkMessage, ushort, SOSO_SEND_TYPE> _send;
 	    private readonly Dictionary<ushort, RpcContainer> _rpcs = new Dictionary<ushort, RpcContainer>();
 	    private readonly Dictionary<ushort, SyncContainer> _syncs = new Dictionary<ushort, SyncContainer>();

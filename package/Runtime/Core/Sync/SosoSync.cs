@@ -168,7 +168,7 @@ namespace Soso.Net.Core.Sync
                 Arg = _dirtyValue,
             };
             
-            if (INetworkManager.TryGetInstance(out var net) == false || net.IsOffline)
+            if (INetworkManager.TryGetInstance(out var net) == false || net.IsOffline || net.IsServer)
             {
                 Process(call);
             }
