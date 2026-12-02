@@ -28,6 +28,20 @@ namespace Soso.Net.Behaviors.Rpc
 			return (rpc.Rpc.CallLocal && rpc.Rpc.CallType == RPC_CALL_TYPE.Client)
 			       || (rpc.Rpc.CallType == RPC_CALL_TYPE.Server && _manager.IsServer);
 		}
+
+		private bool HasAuthority(RpcMethod rpc)
+		{
+			if (rpc.Rpc.RequireAuthority && _manager.IsServer == false && Target.IsAuthority() == false)
+			{
+				return false;
+			}
+			return true;
+		}
+
+		private bool IsSenderAuthorized(RpcMethod rpc, ushort sender)
+		{
+			return rpc.Rpc.RequireAuthority == false || sender == SessionInfo.SERVER_SESSION_ID || sender == Target.AuthorityId;
+		}
 		
 	    public void Rpc(Action function)
 		{
@@ -38,9 +52,18 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
+			if (HasAuthority(rpc) == false)
+			{
+				NetworkLogger.Warn("{rpc} requires authority on {target}", function.Method.Name, Target.GetType().Name);
+				return;
+			}
+
 			if (ShouldInvokeLocal(rpc))
 			{
-				function();
+				using (_manager.SetContext(_manager.LocalSenderId))
+				{
+					function();
+				}
 				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
 				{
 					return;
@@ -57,8 +80,6 @@ namespace Soso.Net.Behaviors.Rpc
 				destination = DESTINATION.Server;
 			}
 			
-			ushort sourceId = _manager.SessionId;
-
 			RpcCall call = new RpcCall()
 			{
 				Destination = destination,
@@ -66,7 +87,6 @@ namespace Soso.Net.Behaviors.Rpc
 				Time = NetworkTime.Time,
 			};
 			call.TargetId = TargetId;
-			call.SourceId = sourceId;
 			call.Method = method;
 			_manager.Send(call, 0, rpc.Rpc.SendType);
 		}
@@ -80,9 +100,18 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
+			if (HasAuthority(rpc) == false)
+			{
+				NetworkLogger.Warn("{rpc} requires authority on {target}", function.Method.Name, Target.GetType().Name);
+				return;
+			}
+
 			if (ShouldInvokeLocal(rpc))
 			{
-				function(arg0);
+				using (_manager.SetContext(_manager.LocalSenderId))
+				{
+					function(arg0);
+				}
 				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
 				{
 					return;
@@ -99,8 +128,6 @@ namespace Soso.Net.Behaviors.Rpc
 				destination = DESTINATION.Server;
 			}
 			
-			ushort sourceId = _manager.SessionId;
-			
 			RpcCall call = new RpcCall()
 			{
 				Destination = destination,
@@ -108,7 +135,6 @@ namespace Soso.Net.Behaviors.Rpc
 				Time = NetworkTime.Time,
 			};
 			call.TargetId = TargetId;
-			call.SourceId = sourceId;
 			call.Method = method;
 			call.Args = new object[]
 			{
@@ -126,9 +152,18 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
+			if (HasAuthority(rpc) == false)
+			{
+				NetworkLogger.Warn("{rpc} requires authority on {target}", function.Method.Name, Target.GetType().Name);
+				return;
+			}
+
 			if (ShouldInvokeLocal(rpc))
 			{
-				function(arg0, arg1);
+				using (_manager.SetContext(_manager.LocalSenderId))
+				{
+					function(arg0, arg1);
+				}
 				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
 				{
 					return;
@@ -145,8 +180,6 @@ namespace Soso.Net.Behaviors.Rpc
 				destination = DESTINATION.Server;
 			}
 			
-			ushort sourceId = _manager.SessionId;
-			
 			RpcCall call = new RpcCall()
 			{
 				Destination = destination,
@@ -154,7 +187,6 @@ namespace Soso.Net.Behaviors.Rpc
 				Time = NetworkTime.Time,
 			};
 			call.TargetId = TargetId;
-			call.SourceId = sourceId;
 			call.Method = method;
 			call.Args = new object[]
 			{
@@ -173,9 +205,18 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
+			if (HasAuthority(rpc) == false)
+			{
+				NetworkLogger.Warn("{rpc} requires authority on {target}", function.Method.Name, Target.GetType().Name);
+				return;
+			}
+
 			if (ShouldInvokeLocal(rpc))
 			{
-				function(arg0, arg1, arg2);
+				using (_manager.SetContext(_manager.LocalSenderId))
+				{
+					function(arg0, arg1, arg2);
+				}
 				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
 				{
 					return;
@@ -192,8 +233,6 @@ namespace Soso.Net.Behaviors.Rpc
 				destination = DESTINATION.Server;
 			}
 			
-			ushort sourceId = _manager.SessionId;
-			
 			RpcCall call = new RpcCall()
 			{
 				Destination = destination,
@@ -201,7 +240,6 @@ namespace Soso.Net.Behaviors.Rpc
 				Time = NetworkTime.Time,
 			};
 			call.TargetId = TargetId;
-			call.SourceId = sourceId;
 			call.Method = method;
 			call.Args = new object[]
 			{
@@ -221,9 +259,18 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
+			if (HasAuthority(rpc) == false)
+			{
+				NetworkLogger.Warn("{rpc} requires authority on {target}", function.Method.Name, Target.GetType().Name);
+				return;
+			}
+
 			if (ShouldInvokeLocal(rpc))
 			{
-				function(arg0, arg1, arg2, arg3);
+				using (_manager.SetContext(_manager.LocalSenderId))
+				{
+					function(arg0, arg1, arg2, arg3);
+				}
 				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
 				{
 					return;
@@ -240,8 +287,6 @@ namespace Soso.Net.Behaviors.Rpc
 				destination = DESTINATION.Server;
 			}
 			
-			ushort sourceId = _manager.SessionId;
-			
 			RpcCall call = new RpcCall()
 			{
 				Destination = destination,
@@ -249,7 +294,6 @@ namespace Soso.Net.Behaviors.Rpc
 				Time = NetworkTime.Time,
 			};
 			call.TargetId = TargetId;
-			call.SourceId = sourceId;
 			call.Method = method;
 			call.Args = new object[]
 			{
@@ -270,9 +314,18 @@ namespace Soso.Net.Behaviors.Rpc
 				return;
 			}
 
+			if (HasAuthority(rpc) == false)
+			{
+				NetworkLogger.Warn("{rpc} requires authority on {target}", function.Method.Name, Target.GetType().Name);
+				return;
+			}
+
 			if (ShouldInvokeLocal(rpc))
 			{
-				function(arg0, arg1, arg2, arg3, arg4);
+				using (_manager.SetContext(_manager.LocalSenderId))
+				{
+					function(arg0, arg1, arg2, arg3, arg4);
+				}
 				if (rpc.Rpc.CallType == RPC_CALL_TYPE.Server)
 				{
 					return;
@@ -289,8 +342,6 @@ namespace Soso.Net.Behaviors.Rpc
 				destination = DESTINATION.Server;
 			}
 			
-			ushort sourceId = _manager.SessionId;
-			
 			RpcCall call = new RpcCall()
 			{
 				Destination = destination,
@@ -298,7 +349,6 @@ namespace Soso.Net.Behaviors.Rpc
 				Time = NetworkTime.Time,
 			};
 			call.TargetId = TargetId;
-			call.SourceId = sourceId;
 			call.Method = method;
 			call.Args = new object[]
 			{
@@ -315,9 +365,19 @@ namespace Soso.Net.Behaviors.Rpc
 		{
 			if (_cache.TryGetValue(rpc.Method, out var handler))
 			{
+				// SenderId was stamped by the server from the verified connection
+				if (IsSenderAuthorized(handler, rpc.SenderId) == false)
+				{
+					NetworkLogger.Warn("Rejected {rpc} from {sender}: requires authority {authority}", 
+						handler.Method.Name, rpc.SenderId, Target.AuthorityId);
+					return;
+				}
 				try
 				{
-					handler.Method.Invoke(Target, rpc.Args);
+					using (_manager.SetContext(rpc.SenderId))
+					{
+						handler.Method.Invoke(Target, rpc.Args);
+					}
 				}
 				catch (Exception e)
 				{
@@ -327,7 +387,7 @@ namespace Soso.Net.Behaviors.Rpc
 			}
 			else
 			{
-				NetworkLogger.Error("RPC {id} not found on target {target}", rpc.SourceId, Target);
+				NetworkLogger.Error("RPC {id} not found on target {target}", rpc.Method, Target);
 			}
 		}
 	}

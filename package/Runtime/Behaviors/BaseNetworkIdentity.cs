@@ -32,6 +32,7 @@ namespace Soso.Net.Behaviors
 		public NetworkController Network => _networkController;
 
 		public RpcManager RPC => _rpc;
+		protected RpcContext GetCurrentRpcContext() => _rpc.CurrentContext;
 		
 		private RpcManager _rpc;
 		private NetworkController _networkController;

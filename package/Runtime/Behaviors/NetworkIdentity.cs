@@ -146,7 +146,7 @@ namespace Soso.Net.Behaviors
 			return GetComponent<T>();
 		}
 		
-		[SosoRpc(RPC_CALL_TYPE.Client, true, true)]
+		[SosoRpc(RPC_CALL_TYPE.Client, true, true, SOSO_SEND_TYPE.Reliable, true)]
 		private void RpcAddComponent(string typeName)
 		{
 			Type type = Type.GetType(typeName);
