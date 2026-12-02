@@ -214,6 +214,12 @@ namespace Soso.Net.Behaviors
 		{
 			if (connection != null && Network.Session.TryGetSessionInfo(connection.Id, out SessionInfo session))
 			{
+				// If we're the server, stamp it as the server.
+				// This gets a little goofy since we are also potentially joined as a client
+				if (session.SessionId == SessionId)
+				{
+					return SessionInfo.SERVER_SESSION_ID;
+				}
 				return session.SessionId;
 			}
 			NetworkLogger.Warn("Received message from connection {id} with no session", connection?.Id);
