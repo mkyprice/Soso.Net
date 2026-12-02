@@ -120,15 +120,16 @@ namespace Soso.Net.Core.Sync
             var source = sync.SourceInstance;
             var localTime = NetworkTime.ToLocalTime(source.SessionId, sync.Time);
             var value = (T)sync.Arg;
+            var sender = sync.SenderId;
             if (sync.Destination == DESTINATION.Server)
             {
-                if (_requireAuthority && _target.AuthorityId == source.SessionId)
+                if (_requireAuthority && sender != SessionInfo.SERVER_SESSION_ID && sender != _target.AuthorityId)
                 {
-                    NetworkLogger.Warn("Source validation failed for {name}:{source}", _name, source);
+                    NetworkLogger.Warn("Source validation failed for {name}: sender {sender} is not authority {authority}", _name, sender, _target.AuthorityId);
                     return;
                 }
-                
-                NetworkLogger.Debug("Server sync {name} received value {v} from {source}", _name, value, source.SessionId);
+
+                NetworkLogger.Debug("Server sync {name} received value {v} from {sender}", _name, value, sender);
                 if (SetInternal(value, localTime))
                 {
                     SyncCall call = new SyncCall()
@@ -145,6 +146,11 @@ namespace Soso.Net.Core.Sync
             }
             else
             {
+                if (sender != SessionInfo.SERVER_SESSION_ID)
+                {
+                    NetworkLogger.Warn("Ignoring client-bound sync {name} from {sender}: only the server may send these", _name, sender);
+                    return;
+                }
                 NetworkLogger.Debug("Client sync {name} received value {v}", _name, value);
                 SetInternal(value, localTime);
             }
@@ -167,9 +173,11 @@ namespace Soso.Net.Core.Sync
                 SyncId = SyncId,
                 Arg = _dirtyValue,
             };
-            
+
             if (INetworkManager.TryGetInstance(out var net) == false || net.IsOffline || net.IsServer)
             {
+                // Processed locally, so it never gets stamped by the server (which is us anyway so...)
+                call.SenderId = SessionInfo.SERVER_SESSION_ID;
                 Process(call);
             }
             else

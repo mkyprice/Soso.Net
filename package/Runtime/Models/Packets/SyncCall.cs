@@ -4,12 +4,13 @@ using Soso.Serialization.Binary;
 
 namespace Soso.Net.Models.Packets
 {
-    public struct SyncCall : INetworkMessage
+    public struct SyncCall : INetworkMessage, IVerifiedSender
     {
         public DESTINATION Destination { get; set; }
         public NetworkInstanceId SourceInstance { get; set; }
         public long Time { get; set; }
         public bool SyncTime { get; set; }
+        public ushort SenderId { get; set; }
 
         // Sync
         public ushort TargetId;
@@ -18,7 +19,7 @@ namespace Soso.Net.Models.Packets
 
         public override string ToString()
         {
-            return $"{nameof(SyncCall)}-{Destination}Src:{SourceInstance} Time:{Time} ST:{SyncTime} TId:{TargetId} Sid:{SyncId} Val:{Arg}";
+            return $"{nameof(SyncCall)}-{Destination}Src:{SourceInstance} Sender:{SenderId} Time:{Time} ST:{SyncTime} TId:{TargetId} Sid:{SyncId} Val:{Arg}";
         }
 
         public class Serializer : SosoSerializer<SyncCall>
@@ -31,7 +32,8 @@ namespace Soso.Net.Models.Packets
                 call.SourceInstance = (NetworkInstanceId)reader.ReadULong();
                 call.Time = reader.ReadLong();
                 call.SyncTime = reader.ReadBool();
-                
+                call.SenderId = reader.ReadUShort();
+
                 // Sync
                 reader.Read(out call.TargetId);
                 reader.Read(out call.SyncId);
@@ -47,7 +49,8 @@ namespace Soso.Net.Models.Packets
                 writer.Write(value.SourceInstance);
                 writer.Write(value.Time);
                 writer.Write(value.SyncTime);
-                
+                writer.Write(value.SenderId);
+
                 // Sync
                 writer.Write(value.TargetId);
                 writer.Write(value.SyncId);

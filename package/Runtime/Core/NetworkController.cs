@@ -83,7 +83,12 @@ namespace Soso.Net.Behaviors
 				data.SourceInstance = sourceId;
 			}
 			data.Time = NetworkTime.Time;
-			
+
+			if (data is IVerifiedSender stamped)
+			{
+				stamped.SenderId = Network.IsServer ? SessionInfo.SERVER_SESSION_ID : SessionId;
+			}
+
 			// Sending to the server and we are the server
 			if (data.Destination == DESTINATION.Server && Network.IsServer)
 			{
@@ -203,8 +208,36 @@ namespace Soso.Net.Behaviors
 			instance.AppendMessage(message);
 		}
 
+		#region Sender Verification
+
+		private ushort GetVerifiedSessionId(IUserConnection connection)
+		{
+			if (connection != null && Network.Session.TryGetSessionInfo(connection.Id, out SessionInfo session))
+			{
+				// If we're the server, stamp it as the server.
+				// This gets a little goofy since we are also potentially joined as a client
+				if (session.SessionId == SessionId)
+				{
+					return SessionInfo.SERVER_SESSION_ID;
+				}
+				return session.SessionId;
+			}
+			NetworkLogger.Warn("Received message from connection {id} with no session", connection?.Id);
+			return 0;
+		}
+
+		private static void StampVerifiedSender(INetworkMessage message, ushort verifiedSessionId)
+		{
+			if (message is IVerifiedSender stamped)
+			{
+				stamped.SenderId = verifiedSessionId;
+			}
+		}
+
+		#endregion
+
 		#region Message Callbacks
-		
+
 		private void OnUnreliableServerNetworkMessageReceived(UnreliablePacket packet, long arg2, long arg3, IUserConnection connection)
 		{
 			var message = packet.Message;
@@ -214,7 +247,9 @@ namespace Soso.Net.Behaviors
 				NetworkLogger.Error("Unreliable packet - message was null");
 				return;
 			}
-			
+
+			StampVerifiedSender(message, GetVerifiedSessionId(connection));
+
 			if (message.Destination == DESTINATION.Client)
 			{
 				Network.Broadcast(packet, 0, SOSO_SEND_TYPE.Unreliable);
@@ -244,9 +279,12 @@ namespace Soso.Net.Behaviors
 		{
 			List<INetworkMessage> forwardMessages = new List<INetworkMessage>(packet.Messages.Length);
 			var remoteInfo = NetworkTime.GetRemoteInfo(packet.SourceId);
+			var verifiedSessionId = GetVerifiedSessionId(connection);
 
 			foreach (INetworkMessage message in packet.Messages)
 			{
+				StampVerifiedSender(message, verifiedSessionId);
+
 				if (message.Destination == DESTINATION.Client)
 				{
 					NetworkLogger.Debug("Forwarding message {msg} from {re}", message, remoteInfo);

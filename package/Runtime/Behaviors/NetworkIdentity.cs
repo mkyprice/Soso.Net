@@ -146,7 +146,7 @@ namespace Soso.Net.Behaviors
 			return GetComponent<T>();
 		}
 		
-		[SosoRpc(RPC_CALL_TYPE.Client, true, true)]
+		[SosoRpc(RPC_CALL_TYPE.Client, true, true, SOSO_SEND_TYPE.Reliable, true)]
 		private void RpcAddComponent(string typeName)
 		{
 			Type type = Type.GetType(typeName);
@@ -163,6 +163,15 @@ namespace Soso.Net.Behaviors
 
 		#region Ownership
 
+		/// <summary>
+		/// The session this machine must use to be this object's authority
+		/// </summary>
+		/// <returns></returns>
+		public ushort GetLocalAuthorityId()
+		{
+			return IsServerAuthority && IsServer ? SessionInfo.SERVER_SESSION_ID : INetworkManager.SessionId;
+		}
+
 		public override bool IsAuthority()
 		{
 			if (Network == null || Network.Network == false || Network.Network.IsConnected == false)
@@ -177,15 +186,7 @@ namespace Soso.Net.Behaviors
 				return _isAuthority;
 			}
 
-			ushort sessionId;
-			if (IsServerAuthority && IsServer)
-			{
-				sessionId = SessionInfo.SERVER_SESSION_ID;
-			}
-			else
-			{
-				sessionId = INetworkManager.SessionId;
-			}
+			ushort sessionId = GetLocalAuthorityId();
 			if (_authorityOverride != 0)
 			{
 				_isAuthority = _authorityOverride == sessionId;
@@ -207,15 +208,11 @@ namespace Soso.Net.Behaviors
 				return;
 			}
 			
-			var sessionId = INetworkManager.SessionId;
-			ushort id;
-			if (InstanceId.SessionId == sessionId || (IsServer && IsServerAuthority))
+			ushort id = GetLocalAuthorityId();
+			if (id == InstanceId.SessionId)
 			{
+				// Clear owner override since we own it
 				id = 0;
-			}
-			else
-			{
-				id = sessionId;
 			}
 
 			NetworkLogger.Debug("Attempting to take ownership of {a} to {b}. Current authority: {c}", gameObject.name, id, AuthorityId);

@@ -1,3 +1,4 @@
+using Soso.Net.Behaviors.Rpc;
 using System;
 using Soso.Net.Components;
 using Soso.Net.Core.Instances;
@@ -45,7 +46,8 @@ namespace Soso.Net.Behaviors
 
 		public bool IsAuthority() => NetId?.IsAuthority() ?? true;
 		public ushort AuthorityId => NetId?.AuthorityId ?? SessionInfo.SERVER_SESSION_ID;
-
+		protected RpcContext GetCurrentRpcContext() => NetId?.RPC?.CurrentContext ?? default;
+		
 		public ushort GetLocalId()
 		{
 			return LocalId;

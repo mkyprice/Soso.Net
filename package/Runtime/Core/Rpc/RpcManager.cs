@@ -9,16 +9,42 @@ namespace Soso.Net.Behaviors.Rpc
 {
     public class RpcManager
     {
-	    public readonly ushort SessionId;
 	    public bool IsServer => INetworkManager.TryGetInstance(out var nm) == false || nm.IsServer;
 	    private readonly Action<INetworkMessage, ushort, SOSO_SEND_TYPE> _send;
 	    private readonly Dictionary<ushort, RpcContainer> _rpcs = new Dictionary<ushort, RpcContainer>();
 	    private readonly Dictionary<ushort, SyncContainer> _syncs = new Dictionary<ushort, SyncContainer>();
 
+	    public RpcContext CurrentContext { get; private set; }
+
+	    /// <summary>
+	    /// What this machine counts as when it invokes an RPC on itself
+	    /// </summary>
+	    public ushort LocalSenderId => IsServer ? SessionInfo.SERVER_SESSION_ID : INetworkManager.SessionId;
+
 	    public RpcManager(Action<INetworkMessage, ushort, SOSO_SEND_TYPE> send)
 	    {
-		    SessionId = INetworkManager.SessionId;
 		    _send = send;
+	    }
+
+	    internal SenderScopeHandle SetContext(ushort sender)
+	    {
+		    var previous = CurrentContext;
+		    CurrentContext = new RpcContext(sender);
+		    return new SenderScopeHandle(this, previous);
+	    }
+
+	    internal readonly struct SenderScopeHandle : IDisposable
+	    {
+		    private readonly RpcManager _manager;
+		    private readonly RpcContext _previous;
+
+		    public SenderScopeHandle(RpcManager manager, RpcContext previous)
+		    {
+			    _manager = manager;
+			    _previous = previous;
+		    }
+
+		    public void Dispose() => _manager.CurrentContext = _previous;
 	    }
 
 	    public void AddTarget(INetworkProcessor target)
