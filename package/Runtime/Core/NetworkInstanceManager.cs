@@ -100,8 +100,10 @@ namespace Soso.Net.Core
 		}
 
 		public IEnumerable<NetworkInstance> GetInstancesInScene(Scene scene)
+			=> GetInstancesInScene(scene.GetNetworkId());
+		
+		public IEnumerable<NetworkInstance> GetInstancesInScene(ushort sceneId)
 		{
-			var sceneId = scene.GetNetworkId();
 			foreach (var instance in new List<NetworkInstance>(_instances.Values))
 			{
 				if (instance.Id.SceneId == sceneId)

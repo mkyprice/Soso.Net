@@ -119,7 +119,8 @@ namespace Soso.Net.Behaviors
 		
 		public void InitializeScene(Scene scene)
 		{
-			if (IsSceneInitialized(scene.GetNetworkId()))
+			var sceneId = scene.GetNetworkId();
+			if (IsSceneInitialized(sceneId))
 			{
 				return;
 			}
@@ -142,15 +143,15 @@ namespace Soso.Net.Behaviors
 				offset++;
 				RegisterStaticInstance(networkInstance);
 			}
-			_serverObjectIdGenerator.SetSequenceOffset(scene.GetNetworkId(), offset);
-			_sceneInitialization[scene.GetNetworkId()] = true;
+			_serverObjectIdGenerator.SetSequenceOffset(sceneId, offset);
+			_sceneInitialization[sceneId] = true;
 
-			if (IsServer == false)
+			if (IsServer == false && scene.IsDontDestroyOnLoad() == false)
 			{
 				INetworkManager.GetInstance().Send(new SceneCatchup()
 				{
 					Destination = DESTINATION.Server,
-					SceneId = scene.GetNetworkId(),
+					SceneId = sceneId,
 				}, 0, SOSO_SEND_TYPE.Reliable);
 			}
 		}
@@ -162,7 +163,7 @@ namespace Soso.Net.Behaviors
 
 		public Scene GetSceneById(ushort sceneId)
 		{
-			return SceneManager.GetSceneByBuildIndex(sceneId);
+			return SceneExtensions.GetSceneFromNetworkId(sceneId);
 		}
 
 		public virtual void Clear(Scene scene)
@@ -171,7 +172,7 @@ namespace Soso.Net.Behaviors
 			_sceneInitialization.Remove(sceneId);
 			_spawnQueue.Remove(sceneId, out _);
 			
-			foreach (var instance in INetworkManager.GetInstanceManager().GetInstancesInScene(scene))
+			foreach (var instance in INetworkManager.GetInstanceManager().GetInstancesInScene(sceneId))
 			{
 				DestroyInstance(instance.Id);
 			}
@@ -542,8 +543,7 @@ namespace Soso.Net.Behaviors
 		
 		private void OnServerCatchupReceived(SceneCatchup catchup, long arg2, long arg3, IUserConnection connection)
 		{
-			var scene = GetSceneById(catchup.SceneId);
-			var instancesInScene = Network.Instances.GetInstancesInScene(scene);
+			var instancesInScene = Network.Instances.GetInstancesInScene(catchup.SceneId);
 
 			SceneCatchup serverCatchup = new SceneCatchup();
 			serverCatchup.SourceInstance = InstanceId;
