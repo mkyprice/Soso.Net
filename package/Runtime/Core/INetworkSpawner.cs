@@ -43,8 +43,6 @@ namespace Soso.Net.Behaviors
 			var networkManager = INetworkManager.GetInstance();
 			networkManager.ClientProcessor.Subscribe<SceneCatchup>(0, OnClientCatchupReceived);
 			networkManager.ServerProcessor.Subscribe<SceneCatchup>(0, OnServerCatchupReceived);
-			
-			networkManager.Session.OnUserDisconnected += OnUserDisconnected;
 		}
 
 		protected virtual void OnDestroy()
@@ -84,6 +82,10 @@ namespace Soso.Net.Behaviors
 
 			// Initialize the starting scene
 			InitializeScene(gameObject.scene);
+
+			// Subscribe to disconnections
+			networkManager.Session.OnUserDisconnected -= OnUserDisconnected;
+			networkManager.Session.OnUserDisconnected += OnUserDisconnected;
 		}
 
 		public virtual void Shutdown()
