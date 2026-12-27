@@ -115,13 +115,14 @@ namespace Soso.Net.Behaviors
 				{
 					Message = data,
 				};
-				if (Network.IsClient)
+				// If server, skip the trip through our client connection
+				if (Network.IsServer)
 				{
-					Network.Send(packet, 0, sendType);
+					Network.Broadcast(packet, 0, sendType);
 				}
 				else
 				{
-					Network.Broadcast(packet, 0, sendType);
+					Network.Send(packet, 0, sendType);
 				}
 			}
 		}
@@ -148,14 +149,14 @@ namespace Soso.Net.Behaviors
 						_reliableSendQueue.Clear();
 
 						NetworkLogger.Debug("Sending {count} messages in packet", packet.Messages.Length);
-						// Send to server
-						if (Network.IsClient)
+						// If server, skip the trip through our client connection
+						if (Network.IsServer)
 						{
-							Network.Send(packet, 0, SOSO_SEND_TYPE.Reliable);
+							Network.Broadcast(packet, 0, SOSO_SEND_TYPE.Reliable);
 						}
 						else
 						{
-							Network.Broadcast(packet, 0, SOSO_SEND_TYPE.Reliable);
+							Network.Send(packet, 0, SOSO_SEND_TYPE.Reliable);
 						}
 					}
 				}
@@ -177,7 +178,8 @@ namespace Soso.Net.Behaviors
 				return false;
 			}
 			long localTime = NetworkTime.Time;
-			return localTime - _lastSendTime >= SendIntervalMs;
+			// Note: Network time can move backwards when it syncs with the server
+			return localTime < _lastSendTime || localTime - _lastSendTime >= SendIntervalMs;
 		}
 
 		private void ProcessIncomingMessage(RemoteInfo remoteInfo, INetworkMessage message)

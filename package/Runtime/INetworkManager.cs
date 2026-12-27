@@ -19,6 +19,8 @@ namespace Soso.Net
 {
 	public abstract class INetworkManager : SosoNetSingleton<INetworkManager>
 	{
+		private static readonly TimeSpan TIME_SYNC_TIMEOUT = TimeSpan.FromSeconds(10);
+		
 		[SerializeField] public INetworkSpawner Spawner;
 		[SerializeField] public NetworkController Network;
 		[SerializeField] public NetworkInstanceManager Instances;
@@ -258,6 +260,17 @@ namespace Soso.Net
 				Network.Initialize();
 				Spawner.InitializeSpawner();
 				_isConnected = true;
+				
+				// Anything we send before this would be stamped with our unsynced local clock so we should really wait
+				if (await NetworkTime.WaitForSyncWithServerAsync(TIME_SYNC_TIMEOUT) == false)
+				{
+					NetworkLogger.Error("Failed to sync network time");
+					if (IsConnected)
+					{
+						Disconnect();
+					}
+					return false;
+				}
 				return true;
 			}
 			Cleanup();
@@ -358,7 +371,6 @@ namespace Soso.Net
 
 		private void Update()
 		{
-			NetworkTime.Update();
 			_localTimeDebug = NetworkTime.Time;
 			
 			Network?.Update();

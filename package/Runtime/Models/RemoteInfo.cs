@@ -1,4 +1,5 @@
 ﻿using System;
+using Soso.Net.Utils;
 
 namespace Soso.Net.Models
 {
@@ -12,7 +13,12 @@ namespace Soso.Net.Models
         /// </summary>
         public long RemoteTime;
         public long LastPingTime;
+        /// <summary>
+        /// Time for a message to get from the remote to us
+        /// </summary>
         public long PingMs;
+        
+        private readonly RollingAverage _pingAverage = new RollingAverage(16);
 
         public override string ToString()
         {
@@ -26,37 +32,11 @@ namespace Soso.Net.Models
                    // + info.PingSec
                    + NetworkTime.TimeAdjustmentMs;
         }
-
-
-        private long[] _pingAvgMs = new long[16];
-        private int _pingIndex = 0;
         
         public void AddPingTime(long ping)
         {
-            _pingAvgMs[_pingIndex] = ping;
-            _pingIndex = (_pingIndex + 1) % _pingAvgMs.Length;
-            PingMs = CalculatePing();
-        }
-
-        private long CalculatePing()
-        {
-            if (_pingAvgMs == null)
-            {
-                return 0;
-            }
-            long sum = 0;
-            int totalCounted = 0;
-            foreach (var time in _pingAvgMs)
-            {
-                if (time == 0) break;
-                sum += time;
-                totalCounted++;
-            }
-
-            if (totalCounted == 0) return 0;
-            
-            long pingMs = sum / totalCounted;
-            return pingMs;
+            _pingAverage.Add(ping);
+            PingMs = _pingAverage.Average;
         }
     }
 }

@@ -8,7 +8,14 @@ namespace Soso.Net.Models.Packets
     {
         public ushort SourceId;
         public long ServerTimeMs;
+        /// <summary>
+        /// Send time on the sender's own clock
+        /// </summary>
         public long RealtimeSendMs;
+        /// <summary>
+        /// Send time on the server's clock, or 0 if the sender hasn't synced with it yet
+        /// </summary>
+        public long NetworkSendMs;
         
         public class Serializer : ISerializer<PingPacket>
         {

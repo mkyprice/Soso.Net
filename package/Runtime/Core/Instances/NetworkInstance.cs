@@ -11,7 +11,7 @@ namespace Soso.Net.Objects
 	[Serializable]
 	public class NetworkInstance
 	{
-		public static int MAX_MESSAGES_PER_UPDATE = 5;
+		public static int MAX_MESSAGES_PER_UPDATE = 64;
 		
 		[SerializeField] private NetworkInstanceId _id;
 		[SerializeField] private RemoteInfo _remoteInfo;
