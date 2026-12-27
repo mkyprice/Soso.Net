@@ -11,7 +11,7 @@ namespace Soso.Net.Components.NetworkedBodies.Snapshots
         private const int SAMPLE_COUNT = 32;
         private const long MARGIN_MS = 10;
         
-        // Percent to move toward the time diff
+        // Amount of MS to change between updates
         private const double RISE_PER_MS = 0.2;
         private const double FALL_PER_MS = 0.1;
 

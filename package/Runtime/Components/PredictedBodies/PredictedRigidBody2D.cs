@@ -129,14 +129,14 @@ namespace Soso.Net.Components.PredictedBodies
                 }
             }
 
-            if (_pendingAuthGiveUp && time >= _contactExitTime + AuthorityDropDelayMs)
+            if (_pendingAuthGiveUp && HasIntervalElapsed(time, _contactExitTime, AuthorityDropDelayMs))
             {
                 _pendingAuthGiveUp = false;
                 Rpc(RpcRequestGiveUpOwnership, _pendingGiveUpOwnerId, BuildState(time));
             }
             
             // Keep our claim alive for as long as we're in contact
-            if (_localContactCount > 0 && time >= _lastAuthHeartbeatTime + AuthorityHeartbeatMs)
+            if (_localContactCount > 0 && HasIntervalElapsed(time, _lastAuthHeartbeatTime, AuthorityHeartbeatMs))
             {
                 _lastAuthHeartbeatTime = time;
                 Rpc(RpcRequestOwnership, NetId.GetLocalAuthorityId());
@@ -164,20 +164,25 @@ namespace Soso.Net.Components.PredictedBodies
 
         private bool IsRecordReady()
         {
-            var time = NetworkTime.Time;
-            return _lastRecordTime + RecordingIntervalMs <= time;
+            return HasIntervalElapsed(NetworkTime.Time, _lastRecordTime, RecordingIntervalMs);
         }
 
         private bool IsSendReady()
         {
-            var time = NetworkTime.Time;
-            return _lastSendTime + SendIntervalMs <= time;
+            return HasIntervalElapsed(NetworkTime.Time, _lastSendTime, SendIntervalMs);
         }
 
         private bool IsMinSendReady()
         {
-            var time = NetworkTime.Time;
-            return _lastSendTime + MinSendIntervalMs <= time;
+            return HasIntervalElapsed(NetworkTime.Time, _lastSendTime, MinSendIntervalMs);
+        }
+
+        /// <summary>
+        /// Accounts for network time going backwards when it syncs with the server, which counts as elapsed
+        /// </summary>
+        private static bool HasIntervalElapsed(long time, long since, long intervalMs)
+        {
+            return time < since || time - since >= intervalMs;
         }
 
         private void ReceiveState(RigidBody2DState state, long time)
@@ -297,6 +302,12 @@ namespace Soso.Net.Components.PredictedBodies
 
         private void RecordState(long time)
         {
+            // Drop anything recorded ahead of us, otherwise it outlives the new states and blocks corrections
+            while (_history.Count > 0 && _history.Keys[_history.Count - 1] > time)
+            {
+                _history.RemoveAt(_history.Count - 1);
+            }
+
             _lastRecordTime = time;
             var state = BuildState(time);
             _history[state.Timestamp] = state;
