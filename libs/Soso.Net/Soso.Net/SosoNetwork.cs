@@ -40,6 +40,20 @@ namespace Soso.Net
 			}
 		}
 		
+		/// <summary>
+		/// Send all queued data in all sockets
+		/// </summary>
+		public static void Flush()
+		{
+			foreach (var process in _processors)
+			{
+				if (process is SosoSocket socket)
+				{
+					socket.Flush();
+				}
+			}
+		}
+		
 		public static async Task<T> ConnectAsync<T>(ulong id, EndPoint ep)
 			where T : SosoConnectionManager
 		{

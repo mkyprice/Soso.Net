@@ -358,7 +358,6 @@ namespace Soso.Net
 
 		private void Update()
 		{
-			NetworkTime.Update();
 			_localTimeDebug = NetworkTime.Time;
 			
 			Network?.Update();

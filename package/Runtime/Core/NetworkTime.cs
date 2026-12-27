@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Soso.Net.Logging;
 using Soso.Net.Models;
 using Soso.Net.Models.Packets;
+using Soso.Net.Utils;
 using Soso.Serialization;
 
 namespace Soso.Net
@@ -12,13 +13,13 @@ namespace Soso.Net
         public static long Time => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + _clientServerDeltaMs;
         private static long _lastPingTime;
         public static long PingIntervalMs = 2000;
+        public static long TimeAdjustmentMs { get; set; }
+        public static bool IsSynced => _clientServerDelta.Count > 0;
         
         private static readonly Dictionary<ushort, RemoteInfo> _connectionInfo = new Dictionary<ushort, RemoteInfo>();
         private static readonly ushort PING_CHANNEL = 0;
-        public static long TimeAdjustmentMs { get; set; }
         private static long _clientServerDeltaMs;
-        private static long[] _clientServerDeltaWindow = new long[10];
-        private static int _clientServerDeltaWindowIndex = 0;
+        private static readonly RollingAverage _clientServerDelta = new RollingAverage(10);
 
         public static void Initialize()
         {
@@ -35,6 +36,9 @@ namespace Soso.Net
         public static void Clear()
         {
             _connectionInfo.Clear();
+            _clientServerDelta.Clear();
+            _clientServerDeltaMs = 0;
+            _lastPingTime = 0;
         }
 
         private static void Ping(ushort sessionId)
@@ -49,6 +53,7 @@ namespace Soso.Net
             PingPacket ping = new PingPacket();
             ping.SourceId = sessionId;
             ping.RealtimeSendMs = _lastPingTime;
+            ping.NetworkSendMs = IsSynced ? Time : 0;
             NetworkLogger.Debug("Sending ping with id {id} and time {time}", ping.SourceId, _lastPingTime);
             network.Send(ping, 0, SOSO_SEND_TYPE.Reliable);
         }
@@ -86,33 +91,14 @@ namespace Soso.Net
             
             long realtimeReceiveMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             
-            // Calculate round trip time
-            long rtt = realtimeReceiveMs - packet.RealtimeSendMs;
-            long serverTimeAtArrival = packet.ServerTimeMs + (rtt / 2);
-            var clientServerDeltaMs = serverTimeAtArrival - realtimeReceiveMs;
-            
             // Calculate our own RTT
             if (source == INetworkManager.SessionId)
             {
-                _clientServerDeltaWindow[_clientServerDeltaWindowIndex] = clientServerDeltaMs;
-                _clientServerDeltaWindowIndex++;
-                if (_clientServerDeltaWindowIndex >= _clientServerDeltaWindow.Length) _clientServerDeltaWindowIndex = 0;
-                long avg = 0;
-                int totalAvged = 0;
-                foreach (var delta in _clientServerDeltaWindow)
-                {
-                    if (delta == 0)
-                    {
-                        break;
-                    }
-                    totalAvged++;
-                    avg += delta;
-                }
-                if (totalAvged > 0)
-                {
-                    avg /= totalAvged;
-                }
-                _clientServerDeltaMs = avg;
+                long rtt = realtimeReceiveMs - packet.RealtimeSendMs;
+                long serverTimeAtArrival = packet.ServerTimeMs + (rtt / 2);
+                var clientServerDeltaMs = serverTimeAtArrival - realtimeReceiveMs;
+                _clientServerDelta.Add(clientServerDeltaMs);
+                _clientServerDeltaMs = _clientServerDelta.Average;
                 return;
             }
             
@@ -129,8 +115,11 @@ namespace Soso.Net
             }
 			
             // Set remote info
-            info.AddPingTime(rtt / 2);
-            info.RemoteTime = serverTimeAtArrival;
+            if (IsSynced && packet.NetworkSendMs != 0)
+            {
+                info.AddPingTime(Math.Max(0, Time - packet.NetworkSendMs));
+            }
+            info.RemoteTime = Time;
             info.LastPingTime = realtimeReceiveMs;
             
             // Give our info

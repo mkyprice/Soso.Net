@@ -24,6 +24,7 @@ namespace Soso.Net
 		private readonly ByteBuffer _receiveBuffer;
 		private readonly ByteBuffer _sendBuffer;
 		private ArrayBufferWriter<byte> _decodeBuffers = new ArrayBufferWriter<byte>();
+		private byte[] _encodeBuffer = new byte[SosoNetwork.BUFFER_SIZE];
 		
 		internal SosoSocket(ISocketConnection connection, ISocketProcessor processor)
 		{
@@ -51,7 +52,7 @@ namespace Soso.Net
 				return;
 			}
 			_socket.Process();
-			SendPacketsFromWriter();
+			Flush();
 			ReadPacketsFromReader();
 		}
 
@@ -105,8 +106,10 @@ namespace Soso.Net
 			return Equals(State.SocketId, other.State.SocketId);
 		}
 
-		private byte[] _encodeBuffer = new byte[SosoNetwork.BUFFER_SIZE];
-		private void SendPacketsFromWriter()
+		/// <summary>
+		/// Send all queued data
+		/// </summary>
+		public void Flush()
 		{
 			if (_sendBuffer.Count <= 0)
 			{

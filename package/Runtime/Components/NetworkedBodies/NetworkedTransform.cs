@@ -43,6 +43,9 @@ namespace Soso.Net.Components.NetworkedBodies
         public const int SNAPSHOT_CAPACITY = 16;
         protected readonly SortedList<long, TransformSnapshot> ClientSnapshots = new SortedList<long, TransformSnapshot>(SNAPSHOT_CAPACITY);
     
+        private readonly SnapshotDelay _snapshotDelay = new SnapshotDelay();
+        private long _lastReceivedTime = 0;
+
         protected TransformSnapshot LastSentSnapshot;
         private long _lastSendTime = 0;
         private bool _hasSyncedRestState = false;
@@ -99,9 +102,11 @@ namespace Soso.Net.Components.NetworkedBodies
             }
             if (ClientSnapshots.Count > 0)
             {
+                long time = NetworkTime.Time;
+                _snapshotDelay.Update(time);
                 SnapshotInterpolation.StepInterpolation(
                     ClientSnapshots, 
-                    NetworkTime.Time, 
+                    time - _snapshotDelay.DelayMs, 
                     out var from, 
                     out var to, 
                     out var t
@@ -154,13 +159,29 @@ namespace Soso.Net.Components.NetworkedBodies
             var rotation = (sync.Modified & SyncTransform.MODIFIED.Rotation) != 0 ? sync.Rotation : (Quaternion?)null;
             var scale = (sync.Modified & SyncTransform.MODIFIED.Scale) != 0 ? sync.Scale : (Vector3?)null;
             
-            long snapshotTime = NetworkTime.ToLocalTime(NetId.AuthorityId, sync.Time);
+            long snapshotTime = sync.Time;
+            RecordArrival(snapshotTime);
             if (OnlySyncOnChange && NeedsCorrection(ClientSnapshots, snapshotTime))
             {
                 RewriteHistory(ClientSnapshots, snapshotTime, GetPosition(), GetRotation(), GetScale());
             }
             
             AddSnapshot(ClientSnapshots, snapshotTime + SyncIntervalMs, position, rotation, scale);
+        }
+    
+        private void RecordArrival(long snapshotTime)
+        {
+            long gap;
+            if (OnlySyncOnChange || _lastReceivedTime == 0)
+            {
+                gap = 0;
+            }
+            else
+            {
+                gap = snapshotTime - _lastReceivedTime - SyncIntervalMs;
+            }
+            _lastReceivedTime = Math.Max(_lastReceivedTime, snapshotTime);
+            _snapshotDelay.AddSample(NetworkTime.Time - snapshotTime, gap);
         }
     
         [SosoRpc(RPC_CALL_TYPE.Client, false, false, SOSO_SEND_TYPE.Reliable)]
@@ -210,7 +231,8 @@ namespace Soso.Net.Components.NetworkedBodies
         {
             if (IsInitialized == false) return false;
             long localTime = NetworkTime.Time;
-            return localTime - _lastSendTime >= SyncIntervalMs;
+            // Network time can move backwards when it syncs with the server
+            return localTime < _lastSendTime || localTime - _lastSendTime >= SyncIntervalMs;
         }
         
         private void ReadyToSync()
@@ -331,6 +353,8 @@ namespace Soso.Net.Components.NetworkedBodies
         public override void OnSpawn()
         {
             base.OnSpawn();
+            _snapshotDelay.Reset();
+            _lastReceivedTime = 0;
             ResetState();
         }
 
