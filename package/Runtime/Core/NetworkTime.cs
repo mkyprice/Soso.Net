@@ -1,10 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Soso.Net.Logging;
 using Soso.Net.Models;
 using Soso.Net.Models.Packets;
 using Soso.Net.Utils;
 using Soso.Serialization;
+using System.Threading;
+using UnityEngine;
 
 namespace Soso.Net
 {
@@ -39,6 +42,26 @@ namespace Soso.Net
             _clientServerDelta.Clear();
             _clientServerDeltaMs = 0;
             _lastPingTime = 0;
+        }
+
+        /// <summary>
+        /// Wait for our first ping to return. Until then our time is just the local clock
+        /// </summary>
+        /// <returns>False if we disconnect or run out of time</returns>
+        public static async Awaitable<bool> WaitForSyncWithServerAsync(TimeSpan timeout, CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            var network = INetworkManager.GetInstance();
+            var timer = Stopwatch.StartNew();
+            while (IsSynced == false)
+            {
+                if (network.IsConnected == false || timer.Elapsed >= timeout)
+                {
+                    break;
+                }
+                await Awaitable.NextFrameAsync(token);
+            }
+            return IsSynced;
         }
 
         private static void Ping(ushort sessionId)
